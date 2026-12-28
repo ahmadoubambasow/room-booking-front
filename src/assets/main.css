@@ -1,0 +1,38 @@
+
+/*
+ * URBS - Styles globaux
+ * Importation de Tailwind CSS 4.
+ */
+@import "tailwindcss";
+
+/* Configuration de base de l'application. */
+:root {
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+
+  color: #172554;
+  background-color: #f8fafc;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+/* Réinitialisation des dimensions. */
+* {
+  box-sizing: border-box;
+}
+
+/* Suppression des marges par défaut. */
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+/* Les éléments interactifs utilisent la même police. */
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
