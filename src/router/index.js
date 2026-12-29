@@ -4,6 +4,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '../views/auth/LoginView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import { useAuthStore } from '@/stores/auth'
+import RoomsView from '@/views/rooms/RoomsView.vue'
 
 const routes = [
   {
@@ -25,6 +26,12 @@ const routes = [
     meta: {
       requiresAuth: true
     }
+  },
+  {
+    path : '/rooms',
+    name: 'rooms',
+    component: RoomsView,
+    meta: {requiresAuth: true}
   }
 ]
 
