@@ -5,6 +5,8 @@ import LoginView from '../views/auth/LoginView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import { useAuthStore } from '@/stores/auth'
 import RoomsView from '@/views/rooms/RoomsView.vue'
+import ReservationsView from '@/views/reservations/ReservationsView.vue'
+import UserViews from '@/views/users/UserViews.vue'
 
 const routes = [
   {
@@ -32,6 +34,21 @@ const routes = [
     name: 'rooms',
     component: RoomsView,
     meta: {requiresAuth: true}
+  },
+  {
+    path: '/reservations',
+    name: 'reservations',
+    component: ReservationsView,
+    meta: {requiresAuth: true}
+  },
+  {
+    path: "/users",
+    name: "Users",
+    component: UserViews,
+    meta: {
+        requiresAuth: true,
+        requiresManager: true
+    }
   }
 ]
 
