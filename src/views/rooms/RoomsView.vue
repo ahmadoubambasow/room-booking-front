@@ -1,7 +1,12 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { Plus, AlertCircle, CheckCircle2, LoaderCircle } from 'lucide-vue-next'
+import {
+  Plus,
+  AlertCircle,
+  CheckCircle2,
+  LoaderCircle
+} from 'lucide-vue-next'
 
 import DashboardLayout from '@/layouts/DashboardLayout.vue'
 import RoomStats from '@/components/rooms/RoomStats.vue'
@@ -9,6 +14,7 @@ import RoomFilters from '@/components/rooms/RoomFilters.vue'
 import RoomTable from '@/components/rooms/RoomTable.vue'
 import RoomPagination from '@/components/rooms/RoomPagination.vue'
 import RoomModal from '@/components/rooms/RoomModal.vue'
+import RoomDeleteModal from '@/components/rooms/RoomDeleteModal.vue'
 
 import { useAuthStore } from '@/stores/auth'
 import { roomService } from '@/services/roomService'
@@ -31,8 +37,17 @@ const pageSize = ref(10)
 const totalElements = ref(0)
 const totalPages = ref(0)
 
-// État de la fenêtre de création.
-const showCreateModal = ref(false)
+// Gestion de la modale.
+// selectedRoom = null : création.
+// selectedRoom = objet : modification.
+const showRoomModal = ref(false)
+const selectedRoom = ref(null)
+
+// Gestion de la modale de suppression.
+const showDeleteModal = ref(false)
+const roomToDelete = ref(null)
+const deletingRoom = ref(false)
+const deleteError = ref('')
 
 // Statistiques calculées à partir des salles chargées.
 const activeRooms = computed(() =>
@@ -102,30 +117,120 @@ async function loadRooms() {
 }
 
 /**
- * Ouvre la fenêtre de création.
+ * Ouvre la modale en mode création.
  */
 function openCreateModal() {
   errorMessage.value = ''
   successMessage.value = ''
-  showCreateModal.value = true
+  selectedRoom.value = null
+  showRoomModal.value = true
 }
 
 /**
- * Traite la création réussie d'une salle.
+ * Ouvre la modale en mode modification.
  */
-async function handleRoomCreated(room) {
-  showCreateModal.value = false
-  successMessage.value =
-    `La salle ${room.code} a été créée avec succès.`
+function openEditModal(room) {
+  if (!authStore.isManager) return
 
+  errorMessage.value = ''
+  successMessage.value = ''
+  selectedRoom.value = { ...room }
+  showRoomModal.value = true
+}
+
+/**
+ * Ferme la modale et réinitialise la salle sélectionnée.
+ */
+function closeRoomModal() {
+  showRoomModal.value = false
+  selectedRoom.value = null
+}
+
+/**
+ * Traite la création ou la modification réussie.
+ */
+async function handleRoomSaved(room) {
+  const wasEditing = Boolean(selectedRoom.value?.id)
+
+  closeRoomModal()
+
+  successMessage.value = wasEditing
+    ? `La salle ${room.code} a été modifiée avec succès.`
+    : `La salle ${room.code} a été créée avec succès.`
+
+  // Retour à la première page après l'opération.
   currentPage.value = 0
+
   await loadRooms()
+}
+
+/**
+ * Ouvre la modale de confirmation de suppression.
+ */
+function openDeleteModal(room) {
+  if (!authStore.isManager) return
+
+  roomToDelete.value = room
+  deleteError.value = ''
+  showDeleteModal.value = true
+}
+
+/**
+ * Ferme la modale de suppression.
+ */
+function closeDeleteModal() {
+  if (deletingRoom.value) return
+
+  showDeleteModal.value = false
+  roomToDelete.value = null
+  deleteError.value = ''
+}
+
+/**
+ * Supprime définitivement la salle après confirmation.
+ */
+async function confirmRoomDelete() {
+  if (!roomToDelete.value || deletingRoom.value) return
+
+  deletingRoom.value = true
+  deleteError.value = ''
+
+  const room = roomToDelete.value
+
+  try {
+    await roomService.deleteRoom(room.id)
+
+    showDeleteModal.value = false
+    roomToDelete.value = null
+
+    successMessage.value =
+      `La salle ${room.code} a été supprimée avec succès.`
+
+    // Actualise la liste après suppression.
+    await loadRooms()
+
+    // Si la page est devenue vide, revenir à la précédente.
+    if (rooms.value.length === 0 && currentPage.value > 0) {
+      currentPage.value--
+      await loadRooms()
+    }
+  } catch (error) {
+    console.error('Erreur de suppression de salle :', error)
+
+    deleteError.value =
+      error.response?.data?.message ||
+      'Impossible de supprimer cette salle. Elle possède peut-être des réservations.'
+  } finally {
+    deletingRoom.value = false
+  }
 }
 
 /**
  * Active ou désactive une salle.
  */
 async function toggleRoomStatus(room) {
+  if (!authStore.isManager) return
+
   const action = room.active ? 'désactiver' : 'activer'
 
   if (!window.confirm(
@@ -195,8 +300,7 @@ async function refreshRooms() {
   await loadRooms()
 }
 
-// Rechargement de la liste après modification des filtres.
-// Le filtrage reste local sur les résultats de la page chargée.
+// Rechargement après modification des filtres.
 watch([searchQuery, statusFilter], () => {
   currentPage.value = 0
   loadRooms()
@@ -216,6 +320,7 @@ onMounted(loadRooms)
           <h1 class="text-2xl font-bold text-gray-900">
             Salles universitaires
           </h1>
+
           <p class="mt-1 text-sm text-gray-500">
             Consultez et gérez les salles de l'université.
           </p>
@@ -232,7 +337,7 @@ onMounted(loadRooms)
         </button>
       </div>
 
-      <!-- Messages -->
+      <!-- Messages de succès -->
       <div
         v-if="successMessage"
         class="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700"
@@ -241,6 +346,7 @@ onMounted(loadRooms)
         {{ successMessage }}
       </div>
 
+      <!-- Messages d'erreur -->
       <div
         v-if="errorMessage"
         class="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
@@ -286,6 +392,8 @@ onMounted(loadRooms)
           :loading="loading"
           :is-manager="authStore.isManager"
           @toggle-status="toggleRoomStatus"
+          @edit="openEditModal"
+          @delete="openDeleteModal"
         />
 
         <!-- Pagination -->
@@ -298,14 +406,25 @@ onMounted(loadRooms)
           @change-size="changePageSize"
         />
       </div>
-
     </div>
 
-    <!-- Fenêtre de création -->
+    <!-- Modale de création et de modification -->
     <RoomModal
-      v-if="showCreateModal"
-      @close="showCreateModal = false"
-      @created="handleRoomCreated"
+      v-if="showRoomModal"
+      :room="selectedRoom"
+      @close="closeRoomModal"
+      @saved="handleRoomSaved"
     />
+
+    <!-- Modale de confirmation de suppression -->
+    <RoomDeleteModal
+      v-if="showDeleteModal && roomToDelete"
+      :room="roomToDelete"
+      :deleting="deletingRoom"
+      :error-message="deleteError"
+      @confirm="confirmRoomDelete"
+      @cancel="closeDeleteModal"
+    />
+
   </DashboardLayout>
 </template>

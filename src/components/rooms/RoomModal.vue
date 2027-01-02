@@ -1,12 +1,36 @@
 
 <script setup>
+import { computed } from 'vue'
 import { X } from 'lucide-vue-next'
 import RoomForm from './RoomForm.vue'
 
-const emit = defineEmits(['close', 'created'])
+// Salle sélectionnée : null en création, objet en modification.
+const props = defineProps({
+  room: {
+    type: Object,
+    default: null
+  }
+})
 
-function handleCreated(room) {
-  emit('created', room)
+// Événements transmis au composant parent.
+const emit = defineEmits(['close', 'saved'])
+
+// Adapte le titre et la description selon le mode.
+const isEditing = computed(() => Boolean(props.room?.id))
+
+const modalTitle = computed(() =>
+  isEditing.value ? 'Modifier une salle' : 'Ajouter une salle'
+)
+
+const modalDescription = computed(() =>
+  isEditing.value
+    ? 'Modifiez les informations de cette salle.'
+    : 'Renseignez les informations de la nouvelle salle.'
+)
+
+// Transmet la salle enregistrée au composant parent.
+function handleSaved(room) {
+  emit('saved', room)
 }
 </script>
 
@@ -21,13 +45,15 @@ function handleCreated(room) {
       aria-modal="true"
       aria-labelledby="room-modal-title"
     >
+      <!-- En-tête de la modale -->
       <div class="mb-6 flex items-start justify-between">
         <div>
           <h2 id="room-modal-title" class="text-xl font-semibold text-gray-900">
-            Ajouter une salle
+            {{ modalTitle }}
           </h2>
+
           <p class="mt-1 text-sm text-gray-500">
-            Renseignez les informations de la salle.
+            {{ modalDescription }}
           </p>
         </div>
 
@@ -41,8 +67,10 @@ function handleCreated(room) {
         </button>
       </div>
 
+      <!-- Formulaire partagé entre création et modification -->
       <RoomForm
-        @created="handleCreated"
+        :room="props.room"
+        @saved="handleSaved"
         @cancel="emit('close')"
       />
     </div>

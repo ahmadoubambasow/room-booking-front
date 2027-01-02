@@ -5,7 +5,9 @@ import {
   MapPin,
   Users,
   CheckCircle2,
-  XCircle
+  XCircle,
+  Pencil,
+  Trash2
 } from 'lucide-vue-next'
 
 // Données reçues de RoomsView.vue.
@@ -24,9 +26,12 @@ defineProps({
   }
 })
 
-// Événement envoyé au parent lorsqu'un gestionnaire
-// demande de modifier le statut d'une salle.
-const emit = defineEmits(['toggle-status'])
+// Événements envoyés au composant parent.
+const emit = defineEmits([
+  'toggle-status',
+  'edit',
+  'delete'
+])
 </script>
 
 <template>
@@ -39,6 +44,7 @@ const emit = defineEmits(['toggle-status'])
           <th class="px-6 py-4 font-semibold">Localisation</th>
           <th class="px-6 py-4 font-semibold">Capacité</th>
           <th class="px-6 py-4 font-semibold">Statut</th>
+
           <th
             v-if="isManager"
             class="px-6 py-4 text-right font-semibold"
@@ -89,33 +95,64 @@ const emit = defineEmits(['toggle-status'])
             </span>
           </td>
 
+          <!-- Actions réservées au gestionnaire -->
           <td
             v-if="isManager"
-            class="whitespace-nowrap px-6 py-4 text-right"
+            class="whitespace-nowrap px-6 py-4"
           >
-            <button
-              type="button"
-              :class="room.active
-                ? 'text-red-600 hover:text-red-800'
-                : 'text-green-600 hover:text-green-800'"
-              class="text-xs font-semibold transition"
-              @click="emit('toggle-status', room)"
-            >
-              {{ room.active ? 'Désactiver' : 'Activer' }}
-            </button>
+            <div class="flex items-center justify-end gap-2">
+              <!-- Modification -->
+              <button
+                type="button"
+                title="Modifier la salle"
+                aria-label="Modifier la salle"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 px-3 py-2 text-xs font-medium text-blue-700 transition hover:bg-blue-50"
+                @click="emit('edit', room)"
+              >
+                <Pencil class="h-3.5 w-3.5" />
+                Modifier
+              </button>
+
+              <!-- Activation / désactivation -->
+              <button
+                type="button"
+                :title="room.active ? 'Désactiver la salle' : 'Activer la salle'"
+                :class="room.active
+                  ? 'border-amber-200 text-amber-700 hover:bg-amber-50'
+                  : 'border-green-200 text-green-700 hover:bg-green-50'"
+                class="rounded-lg border px-3 py-2 text-xs font-medium transition"
+                @click="emit('toggle-status', room)"
+              >
+                {{ room.active ? 'Désactiver' : 'Activer' }}
+              </button>
+
+              <!-- Suppression -->
+              <button
+                type="button"
+                title="Supprimer la salle"
+                aria-label="Supprimer la salle"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50"
+                @click="emit('delete', room)"
+              >
+                <Trash2 class="h-3.5 w-3.5" />
+                Supprimer
+              </button>
+            </div>
           </td>
         </tr>
 
-        <!-- Message affiché lorsque la liste est vide. -->
+        <!-- Liste vide -->
         <tr v-if="!loading && rooms.length === 0">
           <td
             :colspan="isManager ? 6 : 5"
             class="px-6 py-12 text-center"
           >
             <DoorOpen class="mx-auto h-10 w-10 text-gray-300" />
+
             <p class="mt-3 font-medium text-gray-700">
               Aucune salle trouvée
             </p>
+
             <p class="mt-1 text-sm text-gray-500">
               Aucune salle ne correspond à votre recherche.
             </p>
